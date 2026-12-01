@@ -25,6 +25,7 @@ import {
   resolvePayment,
   savedInvoiceStatus,
   SELECTABLE_STATUSES,
+  zeroQuantityError,
   type PaymentDraft,
 } from "@/lib/invoice";
 import { formatPrice } from "@/lib/utils";
@@ -131,6 +132,11 @@ const Cart = () => {
 
   const handleCreateInvoice = async () => {
     if (!canCreateInvoice) return;
+    const quantityError = zeroQuantityError(cart.products);
+    if (quantityError) {
+      toast.error(quantityError);
+      return;
+    }
     setIsCreating(true);
     try {
       const createdInvoice = await runWithStockConfirm((allowNegativeStock) =>

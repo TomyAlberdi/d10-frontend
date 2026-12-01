@@ -314,7 +314,10 @@ const InvoiceDetail = () => {
                           $ {formatPrice(product.priceByMeasureUnit)}
                         </TableCell>
                         <TableCell>
-                          {formatPrice(product.measureUnitQuantity)}
+                          {/* Null on lines saved while the edit form lost the measure */}
+                          {product.measureUnitQuantity != null
+                            ? formatPrice(product.measureUnitQuantity)
+                            : "—"}
                         </TableCell>
                         <TableCell>
                           $ {formatPrice(product.priceBySaleUnit)}
