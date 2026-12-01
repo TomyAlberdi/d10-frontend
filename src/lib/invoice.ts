@@ -83,6 +83,11 @@ export function computeTotal(
 /**
  * The line with a new quantity of sale units: its measure and subtotal follow.
  * Shared by the cart and the invoice edit form.
+ *
+ * Lines loaded from a saved invoice have no `measurePerSaleUnit`, so it is
+ * derived from the line and kept on it: otherwise clearing the quantity input
+ * (0 units, 0 measure) leaves 0 / 0 to derive from, and the measure is saved
+ * as NaN, which the request sends as null.
  */
 export function updateLineQuantity(
   product: CartProduct,
@@ -93,6 +98,7 @@ export function updateLineQuantity(
     : product.measureUnitQuantity / product.saleUnitQuantity;
   return {
     ...product,
+    measurePerSaleUnit,
     saleUnitQuantity,
     measureUnitQuantity: parseFloat(
       (saleUnitQuantity * measurePerSaleUnit).toFixed(2),
@@ -102,6 +108,21 @@ export function updateLineQuantity(
       saleUnitQuantity * product.priceBySaleUnit - product.individualDiscount,
     ),
   };
+}
+
+/**
+ * Why the lines cannot be saved, or null when they can. A line left with 0
+ * sale units (its quantity input cleared) would be saved with 0 measure, and
+ * a later edit of that invoice could not derive the measure per unit again.
+ */
+export function zeroQuantityError(products: CartProduct[]): string | null {
+  const names = products
+    .filter((p) => !(p.saleUnitQuantity > 0))
+    .map((p) => p.name);
+  if (names.length === 0) return null;
+  return `No se puede guardar la venta: ${names.join(", ")} ${
+    names.length === 1 ? "tiene" : "tienen"
+  } cantidad 0. Ingresá una cantidad o quitá el producto.`;
 }
 
 /** What a sale still owes, never negative. */

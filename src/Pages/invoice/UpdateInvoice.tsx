@@ -34,6 +34,7 @@ import {
   resolvePayment,
   savedInvoiceStatus,
   updateLineQuantity,
+  zeroQuantityError,
   type PaymentDraft,
 } from "@/lib/invoice";
 import { formatPrice } from "@/lib/utils";
@@ -220,6 +221,11 @@ const UpdateInvoice = () => {
 
   const handleUpdateInvoice = async () => {
     if (!id || !invoice || !canUpdate) return;
+    const quantityError = zeroQuantityError(invoice.products);
+    if (quantityError) {
+      toast.error(quantityError);
+      return;
+    }
     setIsUpdating(true);
     try {
       const updatedInvoice = await runWithStockConfirm((allowNegativeStock) =>
