@@ -1,4 +1,7 @@
-import type { CashRegisterType } from "@/interfaces/CashRegisterInterfaces";
+import type {
+  CashRegisterTransactionPageResponse,
+  CashRegisterType,
+} from "@/interfaces/CashRegisterInterfaces";
 import type {
   BestSellingProductDTO,
   DataContextType,
@@ -9,8 +12,12 @@ import type {
   ProductFilter,
   SalesMetricsSummary,
   SortByEnum,
+  SortOrder,
   TimeSpanEnum,
   TopSellingProductDTO,
+  TransactionAnalytics,
+  TransactionAnalyticsFilter,
+  TransactionSortField,
 } from "@/interfaces/DataInterfaces";
 import { useCallback, useMemo, type ReactNode } from "react";
 import { toast } from "sonner";
@@ -22,14 +29,18 @@ interface DataContextComponentProps {
 
 const API_URL = `${import.meta.env.VITE_BASE_API_URL}/data`;
 
-/** GET against /data, dropping empty query params. */
+/** GET against /data, dropping empty query params. Arrays repeat the param. */
 const getData = async <T,>(
   path: string,
-  params: Record<string, string | number | undefined> = {},
+  params: Record<string, string | number | string[] | undefined> = {},
 ): Promise<T> => {
   const query = new URLSearchParams();
   Object.entries(params).forEach(([key, value]) => {
-    if (value !== undefined && value !== "") query.set(key, String(value));
+    if (Array.isArray(value)) {
+      value.forEach((item) => query.append(key, item));
+    } else if (value !== undefined && value !== "") {
+      query.set(key, String(value));
+    }
   });
   const qs = query.toString();
   const response = await fetch(`${API_URL}${path}${qs ? `?${qs}` : ""}`);
@@ -39,6 +50,20 @@ const getData = async <T,>(
   }
   return (await response.json()) as T;
 };
+
+/** Query params of /transactions/summary and /transactions/list. */
+const transactionParams = (filter: TransactionAnalyticsFilter) => ({
+  ...(filter.period.kind === "ALL_TIME"
+    ? { allTime: "true" }
+    : {
+        year: new Date().getFullYear(),
+        month: filter.period.kind === "MONTH" ? filter.period.month : undefined,
+      }),
+  tag: filter.tagIds,
+  match: filter.match,
+  registerType: filter.registerType ?? undefined,
+  direction: filter.direction ?? undefined,
+});
 
 const DataContextComponent: React.FC<DataContextComponentProps> = ({
   children,
@@ -117,6 +142,33 @@ const DataContextComponent: React.FC<DataContextComponentProps> = ({
     [],
   );
 
+  const getTransactionAnalytics = useCallback(
+    (filter: TransactionAnalyticsFilter) =>
+      getData<TransactionAnalytics>(
+        "/transactions/summary",
+        transactionParams(filter),
+      ),
+    [],
+  );
+
+  const getTransactionList = useCallback(
+    (
+      filter: TransactionAnalyticsFilter,
+      sort: TransactionSortField,
+      order: SortOrder,
+      page: number,
+      size: number,
+    ) =>
+      getData<CashRegisterTransactionPageResponse>("/transactions/list", {
+        ...transactionParams(filter),
+        sort,
+        order,
+        page,
+        size,
+      }),
+    [],
+  );
+
   const value: DataContextType = useMemo(
     () => ({
       getYearlySalesData,
@@ -126,6 +178,8 @@ const DataContextComponent: React.FC<DataContextComponentProps> = ({
       getBestSellingProducts,
       getTop5ByCategory,
       getTop5BySubcategory,
+      getTransactionAnalytics,
+      getTransactionList,
     }),
     [
       getYearlySalesData,
@@ -135,6 +189,8 @@ const DataContextComponent: React.FC<DataContextComponentProps> = ({
       getBestSellingProducts,
       getTop5ByCategory,
       getTop5BySubcategory,
+      getTransactionAnalytics,
+      getTransactionList,
     ],
   );
 

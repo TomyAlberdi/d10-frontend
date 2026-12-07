@@ -8,7 +8,7 @@ const Data = () => {
         <header className="animate-in fade-in slide-in-from-bottom-2 duration-500 ease-out motion-reduce:animate-none">
           <h1 className="text-3xl font-bold">Análisis de Datos</h1>
           <p className="text-muted-foreground">
-            Ventas y productos del año {CURRENT_YEAR}
+            Ventas, productos y transacciones del año {CURRENT_YEAR}
           </p>
         </header>
         <Outlet />
