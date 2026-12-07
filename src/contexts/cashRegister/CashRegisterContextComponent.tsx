@@ -291,24 +291,44 @@ const CashRegisterContextComponent: React.FC<
     [fetchCurrentAmounts],
   );
 
+  // The backend takes the transaction's amount back out of its register.
+  // Rethrows on failure so the caller can keep its dialog open. The row is
+  // dropped from both lists in place, since they may be showing any date or
+  // page.
   const deleteTransaction = useCallback(
     async (id: string) => {
-      try {
-        const response = await fetch(`${API_URL}/transactions/${id}`, {
-          method: "DELETE",
-        });
-        if (!response.ok) {
-          toast.error(`Error al eliminar transacción: ${response.status}`);
-          throw new Error(`HTTP Error: ${response.status}`);
+      const response = await fetch(`${API_URL}/transactions/${id}`, {
+        method: "DELETE",
+      });
+      if (!response.ok) {
+        let message: string | null = null;
+        try {
+          const contentType = response.headers.get("content-type");
+          const text = await response.text();
+          if (contentType?.includes("application/json")) {
+            const body = JSON.parse(text) as {
+              message?: string;
+              error?: string;
+              detail?: string;
+            };
+            message = body.message ?? body.error ?? body.detail ?? null;
+          } else {
+            message = text || null;
+          }
+        } catch {
+          // ignore parse errors
         }
-        toast.success("Transacción eliminada");
-        await fetchCurrentAmounts();
-        await fetchTransactions();
-      } catch (error) {
-        // Error already handled
+        toast.error(message ?? `Error al eliminar transacción: ${response.status}`);
+        throw new Error(`HTTP Error: ${response.status}`);
       }
+      const remove = (list: CashRegisterTransaction[]) =>
+        list.filter((t) => t.id !== id);
+      setTransactions(remove);
+      setPaginatedTransactions(remove);
+      toast.success("Transacción eliminada");
+      await fetchCurrentAmounts();
     },
-    [fetchCurrentAmounts, fetchTransactions],
+    [fetchCurrentAmounts],
   );
 
   const getInvoiceTransactions = useCallback(async (invoiceId: string) => {

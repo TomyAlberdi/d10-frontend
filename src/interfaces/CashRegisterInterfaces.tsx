@@ -121,7 +121,8 @@ export interface CashRegisterContextType {
     dto: CreateCashRegisterTransactionDTO,
   ) => Promise<CashRegisterTransaction>;
   /**
-   * Delete a transaction.
+   * Delete a transaction, taking its amount back out of its register.
+   * Rejects on failure, after reporting it.
    */
   deleteTransaction: (id: string) => Promise<void>;
   /**

@@ -267,6 +267,7 @@ const CashRegisterOverview = () => {
         transaction={editingTransaction}
         onClose={() => setEditingTransaction(null)}
         onSaved={() => fetchDailyTotals(selectedDate)}
+        onDeleted={() => fetchDailyTotals(selectedDate)}
       />
     </div>
   );

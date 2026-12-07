@@ -38,16 +38,19 @@ interface EditTransactionDialogProps {
   onClose: () => void;
   /** Called after a successful save, e.g. to refresh totals. */
   onSaved?: (updated: CashRegisterTransaction) => void;
+  /** Called after a successful delete, e.g. to refresh totals. */
+  onDeleted?: (deleted: CashRegisterTransaction) => void;
 }
 
 /**
- * Edits the direction, amount and description of a cash register transaction.
- * The register stays the same; the preview shows how its balance moves.
+ * Edits the direction, amount and description of a cash register transaction,
+ * or deletes it. The preview shows how the register balances move.
  */
 const EditTransactionDialog = ({
   transaction,
   onClose,
   onSaved,
+  onDeleted,
 }: EditTransactionDialogProps) => {
   return (
     <AlertDialog
@@ -64,6 +67,7 @@ const EditTransactionDialog = ({
             transaction={transaction}
             onClose={onClose}
             onSaved={onSaved}
+            onDeleted={onDeleted}
           />
         )}
       </AlertDialogContent>
@@ -75,13 +79,20 @@ const EditTransactionForm = ({
   transaction,
   onClose,
   onSaved,
+  onDeleted,
 }: {
   transaction: CashRegisterTransaction;
   onClose: () => void;
   onSaved?: (updated: CashRegisterTransaction) => void;
+  onDeleted?: (deleted: CashRegisterTransaction) => void;
 }) => {
-  const { updateTransaction, paperAmount, digitalAmount, usdAmount } =
-    useCashRegisterContext();
+  const {
+    updateTransaction,
+    deleteTransaction,
+    paperAmount,
+    digitalAmount,
+    usdAmount,
+  } = useCashRegisterContext();
 
   const [type, setType] = useState<CashRegisterTransactionType>(
     transaction.type,
@@ -95,6 +106,9 @@ const EditTransactionForm = ({
   const [registerType, setRegisterType] =
     useState<CashRegisterType>(originalRegister);
   const [isSaving, setIsSaving] = useState(false);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const isBusy = isSaving || isDeleting;
 
   const canChangeRegister = PESO_REGISTERS.includes(originalRegister);
   const currentRegisterAmount: Record<CashRegisterType, number> = {
@@ -155,6 +169,80 @@ const EditTransactionForm = ({
       setIsSaving(false);
     }
   };
+
+  // Deleting takes the stored transaction back out of its register, whatever
+  // the form currently holds.
+  const deleteBefore = currentRegisterAmount[originalRegister];
+  const deleteAfter = deleteBefore - oldSigned;
+
+  const handleDelete = async () => {
+    setIsDeleting(true);
+    try {
+      await deleteTransaction(transaction.id);
+      onDeleted?.(transaction);
+      onClose();
+    } catch {
+      // Error already reported by the context; keep the dialog open
+    } finally {
+      setIsDeleting(false);
+    }
+  };
+
+  if (confirmingDelete) {
+    return (
+      <>
+        <AlertDialogHeader>
+          <AlertDialogTitle>Eliminar transacción</AlertDialogTitle>
+          <AlertDialogDescription>
+            {TYPE_OPTIONS.find((o) => o.value === transaction.type)?.label} de
+            $ {formatPrice(transaction.amount)} en caja{" "}
+            {REGISTER_TYPE_LABELS[originalRegister]} ·{" "}
+            {new Date(transaction.dateTime).toLocaleString()}. Esta acción no
+            se puede deshacer.
+          </AlertDialogDescription>
+          {transaction.invoiceId && (
+            <p className="text-sm text-muted-foreground">
+              Vinculada a la venta{" "}
+              <TransactionDescription
+                transaction={{
+                  ...transaction,
+                  description: `#${transaction.invoiceNumber}`,
+                }}
+              />
+              . Eliminarla cambia solo la caja, no el estado ni el pago de la
+              venta.
+            </p>
+          )}
+        </AlertDialogHeader>
+
+        <div className="rounded-md border bg-muted/40 p-3 text-sm">
+          <p className="text-muted-foreground">
+            Monto en caja {REGISTER_TYPE_LABELS[originalRegister]}
+          </p>
+          <p className="font-medium">
+            $ {formatPrice(deleteBefore)} → $ {formatPrice(deleteAfter)}
+          </p>
+        </div>
+
+        <AlertDialogFooter>
+          <Button
+            variant="outline"
+            onClick={() => setConfirmingDelete(false)}
+            disabled={isDeleting}
+          >
+            Volver
+          </Button>
+          <Button
+            variant="destructive"
+            onClick={handleDelete}
+            disabled={isDeleting}
+          >
+            {isDeleting ? "Eliminando…" : "Eliminar transacción"}
+          </Button>
+        </AlertDialogFooter>
+      </>
+    );
+  }
 
   return (
     <>
@@ -253,10 +341,18 @@ const EditTransactionForm = ({
       </div>
 
       <AlertDialogFooter>
-        <AlertDialogCancel disabled={isSaving}>Cancelar</AlertDialogCancel>
+        <Button
+          variant="destructive"
+          className="sm:mr-auto"
+          onClick={() => setConfirmingDelete(true)}
+          disabled={isBusy}
+        >
+          Eliminar
+        </Button>
+        <AlertDialogCancel disabled={isBusy}>Cancelar</AlertDialogCancel>
         <Button
           onClick={handleSave}
-          disabled={!isValidAmount || !hasChanges || isSaving}
+          disabled={!isValidAmount || !hasChanges || isBusy}
         >
           {isSaving ? "Guardando…" : "Guardar cambios"}
         </Button>
