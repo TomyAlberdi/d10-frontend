@@ -36,6 +36,7 @@ const SEGMENT_LABELS: Record<string, string> = {
   add: "Agregar al carrito",
   transactions: "Transacciones",
   adjust: "Ajustar saldo",
+  tags: "Etiquetas",
 };
 
 const labelFor = (segment: string): string =>

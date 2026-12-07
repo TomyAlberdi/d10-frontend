@@ -1,33 +1,63 @@
 import { useDataContext } from "@/contexts/data/UseDataContext";
-import type { SalesMetricsSummary } from "@/interfaces/DataInterfaces";
-import {
-  Grid2x2,
-  Receipt,
-  Ruler,
-  ShoppingCart,
-  Sparkles,
-  Tag,
-} from "lucide-react";
+import type {
+  DataPeriod,
+  SalesMetricsSummary,
+} from "@/interfaces/DataInterfaces";
+import { Grid2x2, Receipt, ShoppingCart, Sparkles } from "lucide-react";
 import { useEffect, useState } from "react";
 import DataSection from "../components/DataSection";
+import PeriodSelect from "../components/PeriodSelect";
 import StatCard from "../components/StatCard";
-import { CURRENT_YEAR, formatM2, formatMoney } from "../components/format";
+import {
+  CURRENT_YEAR,
+  formatM2,
+  formatMoney,
+  formatPeriod,
+  isOngoingPeriod,
+} from "../components/format";
+
+const TITLES: Record<DataPeriod["kind"], string> = {
+  YEAR: "Resumen del Año",
+  MONTH: "Resumen del Mes",
+  ALL_TIME: "Resumen General",
+};
+
+const describe = (period: DataPeriod) => {
+  if (period.kind === "ALL_TIME") return "Todas las ventas registradas";
+  const label =
+    period.kind === "YEAR" ? `Acumulado ${CURRENT_YEAR}` : formatPeriod(period);
+  return isOngoingPeriod(period) ? `${label} hasta hoy` : label;
+};
 
 const ExtraSection = () => {
   const { getSalesMetricsSummary } = useDataContext();
+  const [period, setPeriod] = useState<DataPeriod>({ kind: "YEAR" });
   const [summary, setSummary] = useState<SalesMetricsSummary | null>(null);
 
+  // Back to the skeletons while the new period loads.
+  const changePeriod = (next: DataPeriod) => {
+    setSummary(null);
+    setPeriod(next);
+  };
+
   useEffect(() => {
-    getSalesMetricsSummary(CURRENT_YEAR).then(setSummary);
-  }, [getSalesMetricsSummary]);
+    let ignore = false;
+    getSalesMetricsSummary(period).then((data) => {
+      if (!ignore) setSummary(data);
+    });
+    return () => {
+      ignore = true;
+    };
+  }, [getSalesMetricsSummary, period]);
 
   return (
     <DataSection
-      title="Resumen del Año"
-      description={`Acumulado ${CURRENT_YEAR} hasta hoy`}
+      title={TITLES[period.kind]}
+      description={describe(period)}
       icon={Sparkles}
+      actions={<PeriodSelect value={period} onChange={changePeriod} />}
     >
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <StatCard
           label="Ticket promedio ($)"
           icon={Receipt}
@@ -35,22 +65,10 @@ const ExtraSection = () => {
           hint="Facturación / ventas"
         />
         <StatCard
-          label="Ticket promedio (m²)"
-          icon={Ruler}
-          value={summary && formatM2(summary.avgTicketM2)}
-          hint="m² vendidos / ventas con m²"
-        />
-        <StatCard
           label="Superficie vendida"
           icon={Grid2x2}
           value={summary && formatM2(summary.surfaceM2)}
           hint={summary ? `${summary.m2InvoiceCount} ventas con m²` : undefined}
-        />
-        <StatCard
-          label="Precio promedio por m²"
-          icon={Tag}
-          value={summary && formatMoney(summary.avgPricePerM2)}
-          hint="Facturación m² / m² vendidos"
         />
         <StatCard
           label="Ventas realizadas"

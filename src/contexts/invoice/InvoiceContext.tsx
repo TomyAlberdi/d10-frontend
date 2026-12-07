@@ -23,6 +23,7 @@ export interface InvoiceContextType {
     status?: InvoiceStatus,
     from?: string,
     to?: string,
+    stockNotDecreased?: boolean,
   ) => Promise<Invoice[]>;
   getRecentInvoices: (
     status?: InvoiceStatus,

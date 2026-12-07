@@ -18,41 +18,47 @@ type Release = {
  * ones of the new update, keeping each description user-facing.
  */
 const LATEST_RELEASE: Release = {
-  date: "2026-11-25",
+  date: "2026-12-07",
   changes: [
     {
-      area: "Ventas",
+      area: "Caja",
       description:
-        "Al agregar un producto al carrito, la cantidad se puede escribir en la unidad de venta (por ejemplo, CAJA) o en la de medida (por ejemplo, M2). Al escribir una medida se muestran las cantidades que la cubren, con el sobrante y el precio de cada una, y se elige la menor.",
+        "Las transacciones de caja pueden tener etiquetas, todas las que hagan falta. Se asignan al cargar o editar una transacción (escribiendo un nombre nuevo se crea la etiqueta ahí mismo) y se administran en Caja > Etiquetas.",
+    },
+    {
+      area: "Caja",
+      description:
+        "Los cobros de las ventas se etiquetan solos como \"Venta\". La lista de transacciones se puede filtrar por una o varias etiquetas: muestra las que tengan alguna de ellas.",
+    },
+    {
+      area: "Caja",
+      description:
+        "Una transacción se puede eliminar desde su ventana de edición. Antes de confirmar se muestra cómo queda el monto de la caja.",
     },
     {
       area: "Ventas",
       description:
-        "El descuento al agregar un producto al carrito se elige con los mismos botones del carrito: 5%, 10%, 15% o \"Personalizado\".",
+        "En la búsqueda de ventas, el filtro de fechas trae todas las ventas del período (antes podían faltar las más viejas), la búsqueda por texto no distingue mayúsculas ni acentos, y \"Sin retirar\" también se aplica al buscar por texto.",
     },
     {
       area: "Ventas",
       description:
-        "En el PDF de una venta, los precios de cada producto se muestran con su descuento aplicado. En los productos que se venden por unidad, la cantidad muestra el total de su medida: 15 unidades de 25kg se muestran como 375kg.",
+        "Borrar la cantidad de un producto al editar una venta ya no deja la venta con errores, y no se puede guardar una venta con un producto en 0.",
     },
     {
       area: "Productos",
       description:
-        "\"Lista Stock\" y \"Movimientos Stock\" se unen en una sola página \"Stock\", con las pestañas Existencias y Movimientos.",
+        "Nueva página de Packs: se buscan por nombre del pack o de sus productos y se muestran en tarjetas. Al agregar un pack al carrito, el descuento se elige con los botones del carrito, se pueden dejar productos afuera y se ve el stock de cada uno.",
     },
     {
-      area: "Productos",
+      area: "Datos",
       description:
-        "El stock valorizado, en la página de Stock y en el detalle de un producto, se calcula con el costo del producto en lugar del precio de venta. Los productos sin costo muestran \"-\".",
+        "El Resumen del Año y los Productos Más Vendidos se pueden ver por un mes del año o de todos los tiempos. Se quitaron las tarjetas y gráficos de precio por m2.",
     },
     {
-      area: "Productos",
+      area: "Datos",
       description:
-        "En Precios, los proveedores se eligen con botones (con \"Todos\" y \"Ninguno\") y el porcentaje de aumento se escribe, con decimales. Si falla la actualización de un proveedor, los ya actualizados se desmarcan, para no aumentarlos dos veces al reintentar.",
-    },
-    {
-      area: "General",
-      description: "\"Agenda\" ya no aparece en el menú lateral.",
+        "Ingresos Mensuales, en modo transacciones, muestra también los dólares recibidos cada mes.",
     },
   ],
 };

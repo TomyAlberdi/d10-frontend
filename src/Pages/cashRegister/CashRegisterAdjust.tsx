@@ -8,6 +8,7 @@ import { REGISTER_TYPE_LABELS, REGISTER_TYPES } from "@/lib/cashRegister";
 import { formatPrice } from "@/lib/utils";
 import { BanknoteArrowDown, BanknoteArrowUp } from "lucide-react";
 import { useState } from "react";
+import TransactionTagPicker from "./TransactionTagPicker";
 
 const CashRegisterAdjust = () => {
   const {
@@ -21,6 +22,7 @@ const CashRegisterAdjust = () => {
   } = useCashRegisterContext();
   const [amount, setAmount] = useState<string>("");
   const [description, setDescription] = useState<string>("");
+  const [tagIds, setTagIds] = useState<string[]>([]);
   const [isProcessing, setIsProcessing] = useState<boolean>(false);
 
   const parsedAmount = Number(amount.replace(",", "."));
@@ -38,9 +40,14 @@ const CashRegisterAdjust = () => {
     if (!isValidAmount) return;
     setIsProcessing(true);
     try {
-      await addCash(parsedAmount, description || "Ingreso manual de caja");
+      await addCash(
+        parsedAmount,
+        description || "Ingreso manual de caja",
+        tagIds,
+      );
       setAmount("");
       setDescription("");
+      setTagIds([]);
     } finally {
       setIsProcessing(false);
     }
@@ -50,9 +57,14 @@ const CashRegisterAdjust = () => {
     if (!isValidAmount) return;
     setIsProcessing(true);
     try {
-      await removeCash(parsedAmount, description || "Egreso manual de caja");
+      await removeCash(
+        parsedAmount,
+        description || "Egreso manual de caja",
+        tagIds,
+      );
       setAmount("");
       setDescription("");
+      setTagIds([]);
     } finally {
       setIsProcessing(false);
     }
@@ -111,6 +123,16 @@ const CashRegisterAdjust = () => {
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder="Motivo del movimiento"
+              disabled={isProcessing}
+            />
+          </div>
+          <div>
+            <label className="block text-sm font-medium mb-1">
+              Etiquetas (opcional)
+            </label>
+            <TransactionTagPicker
+              value={tagIds}
+              onChange={setTagIds}
               disabled={isProcessing}
             />
           </div>

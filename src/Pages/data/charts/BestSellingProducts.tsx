@@ -26,18 +26,14 @@ import {
 import { useDataContext } from "@/contexts/data/UseDataContext";
 import type {
   BestSellingProductDTO,
+  DataPeriod,
   SortByEnum,
-  TimeSpanEnum,
 } from "@/interfaces/DataInterfaces";
 import { formatPrice } from "@/lib/utils";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-
-const TIME_SPAN_LABELS: Record<TimeSpanEnum, string> = {
-  THIS_MONTH: "Este Mes",
-  THIS_YEAR: "Este Año",
-  ALL_TIME: "General",
-};
+import PeriodSelect from "../components/PeriodSelect";
+import { formatPeriod } from "../components/format";
 
 const SORT_BY_LABELS: Partial<Record<SortByEnum, string>> = {
   GROSS_INCOME: "Ingresos Brutos",
@@ -51,48 +47,45 @@ const BestSellingProducts = () => {
   const [products, setProducts] = useState<BestSellingProductDTO[] | null>(
     null,
   );
-  const [SelectedTimespan, setSelectedTimespan] =
-    useState<TimeSpanEnum>("THIS_MONTH");
+  const [period, setPeriod] = useState<DataPeriod>(() => ({
+    kind: "MONTH",
+    month: new Date().getMonth() + 1,
+  }));
   const [sortBy, setSortBy] = useState<SortByEnum>("GROSS_INCOME");
+
+  // Back to the skeleton while the new ranking loads.
+  const changePeriod = (next: DataPeriod) => {
+    setProducts(null);
+    setPeriod(next);
+  };
+  const changeSortBy = (next: SortByEnum) => {
+    setProducts(null);
+    setSortBy(next);
+  };
 
   useEffect(() => {
     let ignore = false;
-    setProducts(null);
-    getBestSellingProducts(SelectedTimespan, sortBy).then((data) => {
+    getBestSellingProducts(period, sortBy).then((data) => {
       if (!ignore) setProducts(data);
     });
     return () => {
       ignore = true;
     };
-  }, [getBestSellingProducts, SelectedTimespan, sortBy]);
+  }, [getBestSellingProducts, period, sortBy]);
 
   return (
     <Card>
       <CardHeader>
         <CardTitle>Productos Más Vendidos</CardTitle>
         <CardDescription>
-          Top 15 · {TIME_SPAN_LABELS[SelectedTimespan]} · por{" "}
+          Top 15 · {formatPeriod(period)} · por{" "}
           {SORT_BY_LABELS[sortBy]?.toLowerCase()}
         </CardDescription>
         <CardAction className="flex flex-wrap justify-end gap-2">
-          <Select
-            value={SelectedTimespan}
-            onValueChange={(v) => setSelectedTimespan(v as TimeSpanEnum)}
-          >
-            <SelectTrigger size="sm" className="w-32">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {Object.entries(TIME_SPAN_LABELS).map(([value, label]) => (
-                <SelectItem key={value} value={value}>
-                  {label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          <PeriodSelect value={period} onChange={changePeriod} />
           <Select
             value={sortBy}
-            onValueChange={(v) => setSortBy(v as SortByEnum)}
+            onValueChange={(v) => changeSortBy(v as SortByEnum)}
           >
             <SelectTrigger size="sm" className="w-44">
               <SelectValue />

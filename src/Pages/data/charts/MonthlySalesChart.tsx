@@ -34,7 +34,7 @@ const MODE_LABELS: Record<IncomeMode, string> = {
 
 const MODE_DESCRIPTIONS: Record<IncomeMode, string> = {
   SALES: "Ventas cobradas y pagos de deudas",
-  TRANSACTIONS: "Ingresos registrados en caja, sin egresos ni USD",
+  TRANSACTIONS: "Ingresos registrados en caja, sin egresos; USD en dólares",
 };
 
 interface IncomeRow {
@@ -45,6 +45,7 @@ interface IncomeRow {
   debtPayments?: number;
   paperIncome?: number;
   digitalIncome?: number;
+  usdIncome?: number;
 }
 
 /**
@@ -66,8 +67,9 @@ const salesChartConfig = {
 
 /**
  * In transactions mode the bar is every IN movement of the peso registers,
- * whatever its origin, split by register. USD is left out because adding
- * dollars to pesos would make the total meaningless. Transactions written
+ * whatever its origin, split by register. The USD register's IN movements are
+ * stacked on top in dollars, unconverted, just to show how many dollars came
+ * in each month; they stay out of the peso total. Transactions written
  * before the registers were split carry no register and count as cash.
  */
 const transactionsChartConfig = {
@@ -78,6 +80,10 @@ const transactionsChartConfig = {
   digitalIncome: {
     label: `${REGISTER_TYPE_LABELS.DIGITAL} $`,
     color: "var(--chart-4)",
+  },
+  usdIncome: {
+    label: `${REGISTER_TYPE_LABELS.USD} US$`,
+    color: "var(--chart-1)",
   },
 } satisfies ChartConfig;
 
@@ -127,6 +133,7 @@ const MonthlySalesChart = () => {
                 income: round2(pesoIncome),
                 paperIncome: round2(pesoIncome - digitalIncome),
                 digitalIncome: round2(digitalIncome),
+                usdIncome: round2(inOf(usd)),
               };
             }),
           );
@@ -217,6 +224,11 @@ const MonthlySalesChart = () => {
                     dataKey="digitalIncome"
                     stackId="income"
                     fill="var(--color-digitalIncome)"
+                  />
+                  <Bar
+                    dataKey="usdIncome"
+                    stackId="income"
+                    fill="var(--color-usdIncome)"
                     radius={[4, 4, 0, 0]}
                   />
                 </>

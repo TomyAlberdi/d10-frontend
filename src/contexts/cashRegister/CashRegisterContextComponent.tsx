@@ -7,6 +7,7 @@ import type {
   CashRegisterTransactionType,
   CashRegisterType,
   CreateCashRegisterTransactionDTO,
+  TransactionTag,
 } from "@/interfaces/CashRegisterInterfaces";
 import type { ReactNode } from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -14,6 +15,29 @@ import { toast } from "sonner";
 import { CashRegisterContext } from "./CashRegisterContext";
 
 const API_URL = `${import.meta.env.VITE_BASE_API_URL}/cash-register`;
+
+/** The message of a failed response, whether it came as JSON or plain text. */
+const errorMessageOf = async (response: Response): Promise<string | null> => {
+  try {
+    const contentType = response.headers.get("content-type");
+    const text = await response.text();
+    if (contentType?.includes("application/json")) {
+      const body = JSON.parse(text) as {
+        message?: string;
+        error?: string;
+        detail?: string;
+      };
+      return body.message ?? body.error ?? body.detail ?? null;
+    }
+    return text || null;
+  } catch {
+    // ignore parse errors
+    return null;
+  }
+};
+
+const byName = (a: TransactionTag, b: TransactionTag) =>
+  a.name.localeCompare(b.name, "es", { sensitivity: "base" });
 
 interface CashRegisterContextComponentProps {
   children: ReactNode;
@@ -40,6 +64,9 @@ const CashRegisterContextComponent: React.FC<
   const [isLoadingDailyTotals, setIsLoadingDailyTotals] =
     useState<boolean>(false);
 
+  const [tags, setTags] = useState<TransactionTag[]>([]);
+  const [isLoadingTags, setIsLoadingTags] = useState<boolean>(true);
+
   const [paginatedTransactions, setPaginatedTransactions] = useState<
     CashRegisterTransaction[]
   >([]);
@@ -52,10 +79,17 @@ const CashRegisterContextComponent: React.FC<
     useState<CashRegisterType | null>(null);
   const [paginatedDirectionFilter, setPaginatedDirectionFilterState] =
     useState<CashRegisterTransactionType | null>(null);
+  const [paginatedTagFilter, setPaginatedTagFilterState] = useState<
+    string[]
+  >([]);
   // Mirror the filters so `fetchTransactionsPaginated` keeps a stable identity.
   const paginatedRegisterTypeFilterRef = useRef<CashRegisterType | null>(null);
   const paginatedDirectionFilterRef =
     useRef<CashRegisterTransactionType | null>(null);
+  const paginatedTagFilterRef = useRef<string[]>([]);
+  // Number of the latest paginated request; older responses are dropped so a
+  // quick change of filters never mixes two lists.
+  const paginatedRequestRef = useRef(0);
 
   const setPaginatedRegisterTypeFilter = useCallback(
     (type: CashRegisterType | null) => {
@@ -72,6 +106,11 @@ const CashRegisterContextComponent: React.FC<
     },
     [],
   );
+
+  const setPaginatedTagFilter = useCallback((tagIds: string[]) => {
+    paginatedTagFilterRef.current = tagIds;
+    setPaginatedTagFilterState(tagIds);
+  }, []);
 
   const fetchCurrentAmounts = useCallback(async () => {
     setIsLoadingAmount(true);
@@ -147,7 +186,7 @@ const CashRegisterContextComponent: React.FC<
   );
 
   const addCash = useCallback(
-    async (amount: number, description?: string) => {
+    async (amount: number, description?: string, tagIds?: string[]) => {
       if (!Number.isFinite(amount) || amount <= 0) {
         toast.error("El monto debe ser mayor a 0");
         return;
@@ -158,6 +197,7 @@ const CashRegisterContextComponent: React.FC<
           type: "IN",
           description: description || "Ingreso manual de caja",
           registerType: selectedType,
+          tagIds: tagIds ?? [],
         };
         const response = await fetch(`${API_URL}/transactions`, {
           method: "POST",
@@ -167,23 +207,7 @@ const CashRegisterContextComponent: React.FC<
           body: JSON.stringify(dto),
         });
         if (!response.ok) {
-          let message: string | null = null;
-          try {
-            const contentType = response.headers.get("content-type");
-            const text = await response.text();
-            if (contentType?.includes("application/json")) {
-              const body = JSON.parse(text) as {
-                message?: string;
-                error?: string;
-                detail?: string;
-              };
-              message = body.message ?? body.error ?? body.detail ?? null;
-            } else {
-              message = text || null;
-            }
-          } catch {
-            // ignore parse errors
-          }
+          const message = await errorMessageOf(response);
           toast.error(message ?? `Error: ${response.status}`);
           throw new Error(`HTTP Error: ${response.status}`);
         }
@@ -197,7 +221,7 @@ const CashRegisterContextComponent: React.FC<
   );
 
   const removeCash = useCallback(
-    async (amount: number, description?: string) => {
+    async (amount: number, description?: string, tagIds?: string[]) => {
       if (!Number.isFinite(amount) || amount <= 0) {
         toast.error("El monto debe ser mayor a 0");
         return;
@@ -208,6 +232,7 @@ const CashRegisterContextComponent: React.FC<
           type: "OUT",
           description: description || "Egreso manual de caja",
           registerType: selectedType,
+          tagIds: tagIds ?? [],
         };
         const response = await fetch(`${API_URL}/transactions`, {
           method: "POST",
@@ -217,23 +242,7 @@ const CashRegisterContextComponent: React.FC<
           body: JSON.stringify(dto),
         });
         if (!response.ok) {
-          let message: string | null = null;
-          try {
-            const contentType = response.headers.get("content-type");
-            const text = await response.text();
-            if (contentType?.includes("application/json")) {
-              const body = JSON.parse(text) as {
-                message?: string;
-                error?: string;
-                detail?: string;
-              };
-              message = body.message ?? body.error ?? body.detail ?? null;
-            } else {
-              message = text || null;
-            }
-          } catch {
-            // ignore parse errors
-          }
+          const message = await errorMessageOf(response);
           toast.error(message ?? `Error: ${response.status}`);
           throw new Error(`HTTP Error: ${response.status}`);
         }
@@ -259,23 +268,7 @@ const CashRegisterContextComponent: React.FC<
         body: JSON.stringify(dto),
       });
       if (!response.ok) {
-        let message: string | null = null;
-        try {
-          const contentType = response.headers.get("content-type");
-          const text = await response.text();
-          if (contentType?.includes("application/json")) {
-            const body = JSON.parse(text) as {
-              message?: string;
-              error?: string;
-              detail?: string;
-            };
-            message = body.message ?? body.error ?? body.detail ?? null;
-          } else {
-            message = text || null;
-          }
-        } catch {
-          // ignore parse errors
-        }
+        const message = await errorMessageOf(response);
         toast.error(message ?? `Error: ${response.status}`);
         throw new Error(`HTTP Error: ${response.status}`);
       }
@@ -291,24 +284,28 @@ const CashRegisterContextComponent: React.FC<
     [fetchCurrentAmounts],
   );
 
+  // The backend takes the transaction's amount back out of its register.
+  // Rethrows on failure so the caller can keep its dialog open. The row is
+  // dropped from both lists in place, since they may be showing any date or
+  // page.
   const deleteTransaction = useCallback(
     async (id: string) => {
-      try {
-        const response = await fetch(`${API_URL}/transactions/${id}`, {
-          method: "DELETE",
-        });
-        if (!response.ok) {
-          toast.error(`Error al eliminar transacción: ${response.status}`);
-          throw new Error(`HTTP Error: ${response.status}`);
-        }
-        toast.success("Transacción eliminada");
-        await fetchCurrentAmounts();
-        await fetchTransactions();
-      } catch (error) {
-        // Error already handled
+      const response = await fetch(`${API_URL}/transactions/${id}`, {
+        method: "DELETE",
+      });
+      if (!response.ok) {
+        const message = await errorMessageOf(response);
+        toast.error(message ?? `Error al eliminar transacción: ${response.status}`);
+        throw new Error(`HTTP Error: ${response.status}`);
       }
+      const remove = (list: CashRegisterTransaction[]) =>
+        list.filter((t) => t.id !== id);
+      setTransactions(remove);
+      setPaginatedTransactions(remove);
+      toast.success("Transacción eliminada");
+      await fetchCurrentAmounts();
     },
-    [fetchCurrentAmounts, fetchTransactions],
+    [fetchCurrentAmounts],
   );
 
   const getInvoiceTransactions = useCallback(async (invoiceId: string) => {
@@ -329,6 +326,7 @@ const CashRegisterContextComponent: React.FC<
       page: number = 0,
       type?: CashRegisterType | null,
       direction?: CashRegisterTransactionType | null,
+      tagIds?: string[] | null,
     ) => {
       const activeType =
         type === undefined ? paginatedRegisterTypeFilterRef.current : type;
@@ -336,6 +334,10 @@ const CashRegisterContextComponent: React.FC<
         direction === undefined
           ? paginatedDirectionFilterRef.current
           : direction;
+      const activeTags =
+        tagIds === undefined ? paginatedTagFilterRef.current : (tagIds ?? []);
+      const request = ++paginatedRequestRef.current;
+      const isLatest = () => request === paginatedRequestRef.current;
       setIsPaginatedLoading(true);
       try {
         const params = new URLSearchParams();
@@ -347,8 +349,12 @@ const CashRegisterContextComponent: React.FC<
         if (activeDirection) {
           params.append("direction", activeDirection);
         }
+        for (const tagId of activeTags) {
+          params.append("tag", tagId);
+        }
         const url = `${API_URL}/transactions/paginated?${params.toString()}`;
         const response = await fetch(url);
+        if (!isLatest()) return;
         if (!response.ok) {
           toast.error(
             `Error al obtener transacciones paginadas: ${response.status}`,
@@ -357,6 +363,7 @@ const CashRegisterContextComponent: React.FC<
         }
         const data =
           (await response.json()) as CashRegisterTransactionPageResponse;
+        if (!isLatest()) return;
         setPaginatedTransactions((prev) => [
           ...prev,
           ...data.content,
@@ -367,7 +374,7 @@ const CashRegisterContextComponent: React.FC<
       } catch (error) {
         // Error already handled
       } finally {
-        setIsPaginatedLoading(false);
+        if (isLatest()) setIsPaginatedLoading(false);
       }
     },
     [],
@@ -380,11 +387,102 @@ const CashRegisterContextComponent: React.FC<
     setPaginatedTotalElements(0);
   }, []);
 
+  const fetchTags = useCallback(async () => {
+    setIsLoadingTags(true);
+    try {
+      const response = await fetch(`${API_URL}/tags`);
+      if (!response.ok) {
+        toast.error(`Error al obtener etiquetas: ${response.status}`);
+        throw new Error(`HTTP Error: ${response.status}`);
+      }
+      const data = (await response.json()) as TransactionTag[];
+      setTags([...data].sort(byName));
+    } catch {
+      // Error already handled
+    } finally {
+      setIsLoadingTags(false);
+    }
+  }, []);
+
+  const createTag = useCallback(async (name: string) => {
+    const response = await fetch(`${API_URL}/tags`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ name }),
+    });
+    if (!response.ok) {
+      const message = await errorMessageOf(response);
+      toast.error(message ?? `Error al crear etiqueta: ${response.status}`);
+      throw new Error(`HTTP Error: ${response.status}`);
+    }
+    const created = (await response.json()) as TransactionTag;
+    setTags((prev) => [...prev, created].sort(byName));
+    toast.success(`Etiqueta "${created.name}" creada`);
+    return created;
+  }, []);
+
+  const updateTag = useCallback(async (id: string, name: string) => {
+    const response = await fetch(`${API_URL}/tags/${id}`, {
+      method: "PUT",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ name }),
+    });
+    if (!response.ok) {
+      const message = await errorMessageOf(response);
+      toast.error(message ?? `Error al editar etiqueta: ${response.status}`);
+      throw new Error(`HTTP Error: ${response.status}`);
+    }
+    const updated = (await response.json()) as TransactionTag;
+    setTags((prev) =>
+      prev.map((tag) => (tag.id === updated.id ? updated : tag)).sort(byName),
+    );
+    toast.success("Etiqueta actualizada");
+    return updated;
+  }, []);
+
+  // The backend also takes the tag off every transaction; the loaded lists
+  // are patched the same way, and the tag is dropped from the list's filter.
+  const deleteTag = useCallback(
+    async (id: string) => {
+      const response = await fetch(`${API_URL}/tags/${id}`, {
+        method: "DELETE",
+      });
+      if (!response.ok) {
+        const message = await errorMessageOf(response);
+        toast.error(
+          message ?? `Error al eliminar etiqueta: ${response.status}`,
+        );
+        throw new Error(`HTTP Error: ${response.status}`);
+      }
+      setTags((prev) => prev.filter((tag) => tag.id !== id));
+      const untag = (list: CashRegisterTransaction[]) =>
+        list.map((t) =>
+          t.tagIds?.includes(id)
+            ? { ...t, tagIds: t.tagIds.filter((tagId) => tagId !== id) }
+            : t,
+        );
+      setTransactions(untag);
+      setPaginatedTransactions(untag);
+      if (paginatedTagFilterRef.current.includes(id)) {
+        setPaginatedTagFilter(
+          paginatedTagFilterRef.current.filter((tagId) => tagId !== id),
+        );
+      }
+      toast.success("Etiqueta eliminada");
+    },
+    [setPaginatedTagFilter],
+  );
+
   useEffect(() => {
     fetchCurrentAmounts();
     // load today's totals on mount as well
     fetchDailyTotals();
-  }, [fetchCurrentAmounts, fetchDailyTotals]);
+    fetchTags();
+  }, [fetchCurrentAmounts, fetchDailyTotals, fetchTags]);
 
   const exportData: CashRegisterContextType = useMemo(
     () => ({
@@ -417,6 +515,14 @@ const CashRegisterContextComponent: React.FC<
       setPaginatedRegisterTypeFilter,
       paginatedDirectionFilter,
       setPaginatedDirectionFilter,
+      paginatedTagFilter,
+      setPaginatedTagFilter,
+      tags,
+      isLoadingTags,
+      fetchTags,
+      createTag,
+      updateTag,
+      deleteTag,
     }),
     [
       paperAmount,
@@ -448,6 +554,14 @@ const CashRegisterContextComponent: React.FC<
       setPaginatedRegisterTypeFilter,
       paginatedDirectionFilter,
       setPaginatedDirectionFilter,
+      paginatedTagFilter,
+      setPaginatedTagFilter,
+      tags,
+      isLoadingTags,
+      fetchTags,
+      createTag,
+      updateTag,
+      deleteTag,
     ],
   );
 
