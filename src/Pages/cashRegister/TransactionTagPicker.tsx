@@ -107,9 +107,17 @@ const TransactionTagPicker = ({
           )}
         </ComboboxValue>
       </ComboboxChips>
-      {/* pointer-events-auto: the edit dialog is modal and blocks pointer
-          events outside it, and this list is portaled out of it. */}
-      <ComboboxContent anchor={anchor} className="pointer-events-auto">
+      {/* The edit dialog is modal and this list is portaled out of it. The
+          dialog blocks pointer events outside it, hence pointer-events-auto,
+          and its scroll lock cancels wheel and touch scrolling outside it, so
+          a list too long to fit could not be scrolled past its first tags.
+          Stopping those events here keeps them from reaching the lock. */}
+      <ComboboxContent
+        anchor={anchor}
+        className="pointer-events-auto"
+        onWheel={(e) => e.stopPropagation()}
+        onTouchMove={(e) => e.stopPropagation()}
+      >
         {!canCreate && <ComboboxEmpty>No hay etiquetas</ComboboxEmpty>}
         <ComboboxList>
           {(id: string) => (
