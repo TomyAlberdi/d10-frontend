@@ -22,11 +22,14 @@ import type {
 } from "@/interfaces/CashRegisterInterfaces";
 import { REGISTER_TYPE_LABELS, REGISTER_TYPES } from "@/lib/cashRegister";
 import { formatPrice } from "@/lib/utils";
-import { Pencil } from "lucide-react";
+import { Pencil, Tags } from "lucide-react";
 import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import CashRegisterTransactionTagFilter from "./CashRegisterTransactionTagFilter";
 import CashRegisterTransactionTypeFilter from "./CashRegisterTransactionTypeFilter";
 import EditTransactionDialog from "./EditTransactionDialog";
 import TransactionDescription from "@/components/invoice/TransactionDescription";
+import TransactionTagList from "./TransactionTagList";
 
 const TRANSACTION_TYPE_LABELS: Record<string, string> = {
   IN: "Ingreso",
@@ -53,7 +56,10 @@ const CashRegisterTransactionsPaginated = () => {
     setPaginatedRegisterTypeFilter,
     paginatedDirectionFilter,
     setPaginatedDirectionFilter,
+    paginatedTagFilter,
+    setPaginatedTagFilter,
   } = useCashRegisterContext();
+  const navigate = useNavigate();
   const [editingTransaction, setEditingTransaction] =
     useState<CashRegisterTransaction | null>(null);
 
@@ -64,12 +70,14 @@ const CashRegisterTransactionsPaginated = () => {
       0,
       paginatedRegisterTypeFilter,
       paginatedDirectionFilter,
+      paginatedTagFilter,
     );
   }, [
     fetchTransactionsPaginated,
     resetPaginatedTransactions,
     paginatedRegisterTypeFilter,
     paginatedDirectionFilter,
+    paginatedTagFilter,
   ]);
 
   const handleLoadMore = () => {
@@ -115,11 +123,24 @@ const CashRegisterTransactionsPaginated = () => {
             </SelectContent>
           </Select>
 
+          <CashRegisterTransactionTagFilter
+            value={paginatedTagFilter}
+            onChange={setPaginatedTagFilter}
+          />
+
           <CashRegisterTransactionTypeFilter
             value={paginatedDirectionFilter}
             onChange={setPaginatedDirectionFilter}
             disabled={isPaginatedLoading}
           />
+
+          <Button
+            variant="outline"
+            onClick={() => navigate("/cash-register/tags")}
+          >
+            <Tags />
+            Etiquetas
+          </Button>
         </div>
       </div>
 
@@ -174,7 +195,12 @@ const CashRegisterTransactionsPaginated = () => {
                     $ {formatPrice(transaction.amount)}
                   </TableCell>
                   <TableCell>
-                    <TransactionDescription transaction={transaction} />
+                    <div className="flex flex-col items-start gap-1">
+                      <span>
+                        <TransactionDescription transaction={transaction} />
+                      </span>
+                      <TransactionTagList tagIds={transaction.tagIds} />
+                    </div>
                   </TableCell>
                   <TableCell className="text-right">
                     <Button

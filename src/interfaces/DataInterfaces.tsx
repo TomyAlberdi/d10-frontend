@@ -1,4 +1,8 @@
-import type { CashRegisterType } from "./CashRegisterInterfaces";
+import type {
+  CashRegisterTransactionPageResponse,
+  CashRegisterTransactionType,
+  CashRegisterType,
+} from "./CashRegisterInterfaces";
 import type { Product } from "./ProductInterfaces";
 
 export type TimeSpanEnum = "THIS_MONTH" | "THIS_YEAR" | "ALL_TIME";
@@ -78,8 +82,79 @@ export interface MonthlyCashFlow {
   net: number;
 }
 
-/** The same metrics over a whole year, year to date for the current one. */
-export type SalesMetricsSummary = Omit<MonthlySalesMetrics, "month" | "monthName">;
+/**
+ * A period of the data page: the current year to date, all time, or one month
+ * of the current year.
+ */
+export type DataPeriod =
+  | { kind: "YEAR" }
+  | { kind: "ALL_TIME" }
+  | { kind: "MONTH"; month: number };
+
+/**
+ * The same metrics folded over one period (GET /data/sales/metrics-summary).
+ * year is null for all time; month is set only for a single month.
+ */
+export type SalesMetricsSummary = Omit<
+  MonthlySalesMetrics,
+  "year" | "month" | "monthName"
+> & {
+  year: number | null;
+  month: number | null;
+};
+
+/** How several tags filter: transactions carrying all of them, or any. */
+export type TransactionTagMatch = "ALL" | "ANY";
+
+/** The slice of cash register transactions the data page's section reads. */
+export interface TransactionAnalyticsFilter {
+  period: DataPeriod;
+  tagIds: string[];
+  match: TransactionTagMatch;
+  /** Null reads the peso registers (cash and digital); USD goes on its own. */
+  registerType: CashRegisterType | null;
+  direction: CashRegisterTransactionType | null;
+}
+
+/** Money moved in one day (`day` set) or one month (`day` null). */
+export interface TransactionPeriodTotal {
+  year: number;
+  month: number;
+  day: number | null;
+  inTotal: number;
+  outTotal: number;
+  count: number;
+}
+
+/**
+ * Money moved by the filtered transactions carrying a tag. `tagId` is null
+ * for the ones with no tag besides those filtered by.
+ */
+export interface TransactionTagTotal {
+  tagId: string | null;
+  inTotal: number;
+  outTotal: number;
+  count: number;
+}
+
+/** GET /data/transactions/summary. */
+export interface TransactionAnalytics {
+  inTotal: number;
+  outTotal: number;
+  inCount: number;
+  outCount: number;
+  /** Same period, register and direction without the tag filter. */
+  periodInTotal: number;
+  periodOutTotal: number;
+  granularity: "DAY" | "MONTH";
+  /** Zero filled, oldest first, up to today. */
+  periods: TransactionPeriodTotal[];
+  /** Biggest first; the untagged bucket goes last. */
+  byTag: TransactionTagTotal[];
+}
+
+export type TransactionSortField = "DATE" | "AMOUNT";
+export type SortOrder = "ASC" | "DESC";
 
 export interface DataContextType {
   getYearlySalesData: (year: number) => Promise<MonthlySummaryRecord[]>;
@@ -87,13 +162,13 @@ export interface DataContextType {
     year: number,
     filter: ProductFilter,
   ) => Promise<MonthlySalesMetrics[]>;
-  getSalesMetricsSummary: (year: number) => Promise<SalesMetricsSummary>;
+  getSalesMetricsSummary: (period: DataPeriod) => Promise<SalesMetricsSummary>;
   getMonthlyCashFlow: (
     year: number,
     registerType?: CashRegisterType,
   ) => Promise<MonthlyCashFlow[]>;
   getBestSellingProducts: (
-    timeSpan: TimeSpanEnum,
+    period: DataPeriod,
     sortBy: SortByEnum,
   ) => Promise<BestSellingProductDTO[]>;
   getTop5ByCategory: (
@@ -106,4 +181,14 @@ export interface DataContextType {
     sortBy: SortByEnum,
     timespan: TimeSpanEnum,
   ) => Promise<TopSellingProductDTO[]>;
+  getTransactionAnalytics: (
+    filter: TransactionAnalyticsFilter,
+  ) => Promise<TransactionAnalytics>;
+  getTransactionList: (
+    filter: TransactionAnalyticsFilter,
+    sort: TransactionSortField,
+    order: SortOrder,
+    page: number,
+    size: number,
+  ) => Promise<CashRegisterTransactionPageResponse>;
 }

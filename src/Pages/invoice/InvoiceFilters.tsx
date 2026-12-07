@@ -33,6 +33,9 @@ const STATUS_DOT: Record<string, string> = {
   CANCELADO: "bg-red-500",
 };
 
+/** Keeps the date inputs to four-digit years. */
+const MAX_DATE = "9999-12-31";
+
 export interface InvoiceFilterValues {
   status: Invoice["status"] | null;
   stockNotDecreased: boolean;
@@ -142,7 +145,7 @@ export const InvoiceFiltersPanel = ({
               id={`${idPrefix}-date-from`}
               type="date"
               value={dateFrom}
-              max={dateTo || undefined}
+              max={dateTo || MAX_DATE}
               disabled={stockNotDecreased}
               onChange={(e) => onChange({ dateFrom: e.target.value })}
             />
@@ -159,6 +162,7 @@ export const InvoiceFiltersPanel = ({
               type="date"
               value={dateTo}
               min={dateFrom || undefined}
+              max={MAX_DATE}
               disabled={stockNotDecreased}
               onChange={(e) => onChange({ dateTo: e.target.value })}
             />

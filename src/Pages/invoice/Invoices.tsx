@@ -24,6 +24,13 @@ import {
 
 const SEARCH_DEBOUNCE_MS = 300;
 
+/**
+ * The date from a date input, or undefined unless it is a full yyyy-mm-dd:
+ * a year typed with five digits would make the backend reject the search.
+ */
+const validDate = (value: string): string | undefined =>
+  /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : undefined;
+
 /** sessionStorage key prefix for the search/filters, kept across page changes. */
 const STORAGE_PREFIX = "invoices-search";
 
@@ -66,6 +73,10 @@ const Invoices = () => {
   const [selectedInvoice, setSelectedInvoice] = useState<Invoice | null>(null);
   const [isSearching, setIsSearching] = useState(false);
   const [isLoadingRecent, setIsLoadingRecent] = useState(true);
+  // The last request for each list failed: its rows were cleared, so stale
+  // results are not shown as if they matched the new search.
+  const [searchFailed, setSearchFailed] = useState(false);
+  const [recentFailed, setRecentFailed] = useState(false);
   const [selectedStatus, setSelectedStatus] = useSessionState<
     Invoice["status"] | null
   >(`${STORAGE_PREFIX}:status`, null);
@@ -96,10 +107,23 @@ const Invoices = () => {
   };
 
   const hasQuery = searchQuery.trim().length > 0;
+  const hasFilters =
+    showStockNotDecreased ||
+    selectedStatus !== null ||
+    dateFrom !== "" ||
+    dateTo !== "";
+  // "Sin retirar" disables the status and date filters, so they are not sent
+  // with it even when a value from before is still stored.
+  const statusParam = showStockNotDecreased
+    ? undefined
+    : selectedStatus || undefined;
+  const fromParam = showStockNotDecreased ? undefined : validDate(dateFrom);
+  const toParam = showStockNotDecreased ? undefined : validDate(dateTo);
   const displayInvoices = useMemo(
     () => (hasQuery ? invoices : recentInvoices),
     [hasQuery, invoices, recentInvoices],
   );
+  const loadFailed = hasQuery ? searchFailed : recentFailed;
   const displaySelected = useMemo(
     () =>
       selectedInvoice &&
@@ -111,43 +135,39 @@ const Invoices = () => {
 
   useEffect(() => {
     let cancelled = false;
-    if (showStockNotDecreased) {
-      getInvoicesWithStockNotDecreased()
-        .then((result) => {
-          if (!cancelled) {
-            setRecentInvoices(result);
-            setSelectedInvoice(result[0] ?? null);
-          }
-        })
-        .finally(() => {
-          if (!cancelled) setIsLoadingRecent(false);
-        });
-    } else {
-      getRecentInvoices(
-        selectedStatus || undefined,
-        dateFrom || undefined,
-        dateTo || undefined,
-      )
-        .then((result) => {
-          if (!cancelled) {
-            setRecentInvoices(result);
-            setSelectedInvoice(result[0] ?? null);
-          }
-        })
-        .finally(() => {
-          if (!cancelled) setIsLoadingRecent(false);
-        });
-    }
+    const timeoutId = setTimeout(() => setIsLoadingRecent(true), 0);
+    const request = showStockNotDecreased
+      ? getInvoicesWithStockNotDecreased()
+      : getRecentInvoices(statusParam, fromParam, toParam);
+    request
+      .then((result) => {
+        if (!cancelled) {
+          setRecentInvoices(result);
+          setRecentFailed(false);
+          setSelectedInvoice(result[0] ?? null);
+        }
+      })
+      .catch(() => {
+        // The context already showed the error.
+        if (!cancelled) {
+          setRecentInvoices([]);
+          setRecentFailed(true);
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setIsLoadingRecent(false);
+      });
     return () => {
       cancelled = true;
+      clearTimeout(timeoutId);
     };
   }, [
     getRecentInvoices,
     getInvoicesWithStockNotDecreased,
-    selectedStatus,
     showStockNotDecreased,
-    dateFrom,
-    dateTo,
+    statusParam,
+    fromParam,
+    toParam,
   ]);
 
   useEffect(() => {
@@ -156,14 +176,23 @@ const Invoices = () => {
     const timeoutId = setTimeout(() => setIsSearching(true), 0);
     searchInvoices(
       searchQuery.trim(),
-      selectedStatus || undefined,
-      dateFrom || undefined,
-      dateTo || undefined,
+      statusParam,
+      fromParam,
+      toParam,
+      showStockNotDecreased,
     )
       .then((result) => {
         if (!cancelled) {
           setInvoices(result);
+          setSearchFailed(false);
           setSelectedInvoice(result[0] ?? null);
+        }
+      })
+      .catch(() => {
+        // The context already showed the error.
+        if (!cancelled) {
+          setInvoices([]);
+          setSearchFailed(true);
         }
       })
       .finally(() => {
@@ -172,14 +201,18 @@ const Invoices = () => {
     return () => {
       cancelled = true;
       clearTimeout(timeoutId);
+      // A search dropped mid-flight (the box was cleared, or the search
+      // changed) must not leave "Buscando…" on screen.
+      setIsSearching(false);
     };
   }, [
     hasQuery,
     searchQuery,
     searchInvoices,
-    selectedStatus,
-    dateFrom,
-    dateTo,
+    showStockNotDecreased,
+    statusParam,
+    fromParam,
+    toParam,
   ]);
 
   useEffect(() => {
@@ -288,9 +321,11 @@ const Invoices = () => {
                           colSpan={7}
                           className="text-center text-muted-foreground py-8"
                         >
-                          {hasQuery
-                            ? "No se encontraron ventas"
-                            : "No hay ventas recientes"}
+                          {loadFailed
+                            ? "No se pudieron cargar las ventas"
+                            : hasQuery || hasFilters
+                              ? "No se encontraron ventas"
+                              : "No hay ventas recientes"}
                         </TableCell>
                       </TableRow>
                     )}

@@ -24,6 +24,7 @@ import CashRegister from "./Pages/cashRegister/CashRegister";
 import CashRegisterAdjust from "./Pages/cashRegister/CashRegisterAdjust";
 import CashRegisterOverview from "./Pages/cashRegister/CashRegisterOverview";
 import CashRegisterTransactionsPaginated from "./Pages/cashRegister/CashRegisterTransactionsPaginated";
+import TransactionTags from "./Pages/cashRegister/TransactionTags";
 import ClientBalanceAdjust from "./Pages/client/ClientBalanceAdjust";
 import ClientCreate from "./Pages/client/ClientCreate";
 import ClientDetail from "./Pages/client/ClientDetail";
@@ -167,6 +168,7 @@ export function App() {
                             path="transactions"
                             element={<CashRegisterTransactionsPaginated />}
                           />
+                          <Route path="tags" element={<TransactionTags />} />
                         </Route>
                         <Route path="/data" element={<Data />}>
                           <Route index element={<MainData />} />

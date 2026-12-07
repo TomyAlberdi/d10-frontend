@@ -147,12 +147,13 @@ const InvoiceContextComponent: React.FC<InvoiceContextComponentProps> = ({
     status?: InvoiceStatus,
     from?: string,
     to?: string,
+    stockNotDecreased?: boolean,
   ): Promise<Invoice[]> => {
     const params = new URLSearchParams({ q });
-    params.append('size', '25');
     if (status) params.append('status', status);
     if (from) params.append('from', from);
     if (to) params.append('to', to);
+    if (stockNotDecreased) params.append('stockNotDecreased', 'true');
     const response = await fetch(`${API_URL}/search?${params.toString()}`);
     if (!response.ok) {
       toast.error(`Error: ${response.status}`);
@@ -213,14 +214,13 @@ const InvoiceContextComponent: React.FC<InvoiceContextComponentProps> = ({
   /**
    * The backend has no lookup by client, so this searches by the client's
    * current CUIT/DNI and name and keeps the invoices whose client snapshot has
-   * the same id. Search terms are escaped because the backend matches them as
-   * regular expressions.
+   * the same id. The backend matches search text literally, so the terms are
+   * sent as they are.
    */
   const getInvoicesByClient = async (client: Client): Promise<Invoice[]> => {
     const terms = [client.cuitDni, client.name]
       .map((term) => term?.trim())
-      .filter((term): term is string => !!term)
-      .map((term) => term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+      .filter((term): term is string => !!term);
     const results = await Promise.all(
       terms.map(async (q) => {
         const params = new URLSearchParams({ q });
