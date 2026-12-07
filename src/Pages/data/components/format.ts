@@ -1,7 +1,39 @@
+import type { DataPeriod } from "@/interfaces/DataInterfaces";
 import { formatPrice, getMonthName } from "@/lib/utils";
 
 /** The data page always reads the running year. */
 export const CURRENT_YEAR = new Date().getFullYear();
+
+export const FULL_MONTH_NAMES = [
+  "Enero",
+  "Febrero",
+  "Marzo",
+  "Abril",
+  "Mayo",
+  "Junio",
+  "Julio",
+  "Agosto",
+  "Septiembre",
+  "Octubre",
+  "Noviembre",
+  "Diciembre",
+];
+
+/** "Año 2026", "General" or "Marzo 2026". */
+export const formatPeriod = (period: DataPeriod) => {
+  switch (period.kind) {
+    case "YEAR":
+      return `Año ${CURRENT_YEAR}`;
+    case "ALL_TIME":
+      return "General";
+    case "MONTH":
+      return `${FULL_MONTH_NAMES[period.month - 1]} ${CURRENT_YEAR}`;
+  }
+};
+
+/** Whether the period is still running, so its figures are "hasta hoy". */
+export const isOngoingPeriod = (period: DataPeriod) =>
+  period.kind !== "MONTH" || period.month === new Date().getMonth() + 1;
 
 export const formatMoney = (value: number) => `$ ${formatPrice(value)}`;
 

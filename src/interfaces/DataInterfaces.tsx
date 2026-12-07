@@ -78,8 +78,26 @@ export interface MonthlyCashFlow {
   net: number;
 }
 
-/** The same metrics over a whole year, year to date for the current one. */
-export type SalesMetricsSummary = Omit<MonthlySalesMetrics, "month" | "monthName">;
+/**
+ * A period of the data page: the current year to date, all time, or one month
+ * of the current year.
+ */
+export type DataPeriod =
+  | { kind: "YEAR" }
+  | { kind: "ALL_TIME" }
+  | { kind: "MONTH"; month: number };
+
+/**
+ * The same metrics folded over one period (GET /data/sales/metrics-summary).
+ * year is null for all time; month is set only for a single month.
+ */
+export type SalesMetricsSummary = Omit<
+  MonthlySalesMetrics,
+  "year" | "month" | "monthName"
+> & {
+  year: number | null;
+  month: number | null;
+};
 
 export interface DataContextType {
   getYearlySalesData: (year: number) => Promise<MonthlySummaryRecord[]>;
@@ -87,13 +105,13 @@ export interface DataContextType {
     year: number,
     filter: ProductFilter,
   ) => Promise<MonthlySalesMetrics[]>;
-  getSalesMetricsSummary: (year: number) => Promise<SalesMetricsSummary>;
+  getSalesMetricsSummary: (period: DataPeriod) => Promise<SalesMetricsSummary>;
   getMonthlyCashFlow: (
     year: number,
     registerType?: CashRegisterType,
   ) => Promise<MonthlyCashFlow[]>;
   getBestSellingProducts: (
-    timeSpan: TimeSpanEnum,
+    period: DataPeriod,
     sortBy: SortByEnum,
   ) => Promise<BestSellingProductDTO[]>;
   getTop5ByCategory: (
