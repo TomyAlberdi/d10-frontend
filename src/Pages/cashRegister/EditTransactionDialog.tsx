@@ -20,6 +20,7 @@ import { REGISTER_TYPE_LABELS } from "@/lib/cashRegister";
 import { formatPrice } from "@/lib/utils";
 import { useState } from "react";
 import TransactionDescription from "@/components/invoice/TransactionDescription";
+import TransactionTagPicker from "./TransactionTagPicker";
 
 const TYPE_OPTIONS: { value: CashRegisterTransactionType; label: string }[] = [
   { value: "IN", label: "Ingreso" },
@@ -43,8 +44,8 @@ interface EditTransactionDialogProps {
 }
 
 /**
- * Edits the direction, amount and description of a cash register transaction,
- * or deletes it. The preview shows how the register balances move.
+ * Edits the direction, amount, description and tags of a cash register
+ * transaction, or deletes it. The preview shows how the register balances move.
  */
 const EditTransactionDialog = ({
   transaction,
@@ -59,7 +60,16 @@ const EditTransactionDialog = ({
         if (!open) onClose();
       }}
     >
-      <AlertDialogContent>
+      <AlertDialogContent
+        onEscapeKeyDown={(e) => {
+          // The dialog sees Escape first; with the tag list open, leave it to
+          // the list so only the list closes.
+          const focused = document.activeElement;
+          if (focused?.getAttribute("aria-expanded") === "true") {
+            e.preventDefault();
+          }
+        }}
+      >
         {transaction && (
           // Keyed so the form starts from the transaction each time it opens.
           <EditTransactionForm
@@ -99,6 +109,8 @@ const EditTransactionForm = ({
   );
   const [amount, setAmount] = useState(String(transaction.amount));
   const [description, setDescription] = useState(transaction.description ?? "");
+  const originalTagIds = transaction.tagIds ?? [];
+  const [tagIds, setTagIds] = useState<string[]>(originalTagIds);
   // Transactions from before the registers were split have no register and
   // are counted in the cash one, as the backend does.
   const originalRegister: CashRegisterType =
@@ -149,7 +161,9 @@ const EditTransactionForm = ({
     type !== transaction.type ||
     parsedAmount !== transaction.amount ||
     registerType !== originalRegister ||
-    description.trim() !== (transaction.description ?? "").trim();
+    description.trim() !== (transaction.description ?? "").trim() ||
+    tagIds.length !== originalTagIds.length ||
+    tagIds.some((id, i) => id !== originalTagIds[i]);
 
   const handleSave = async () => {
     if (!isValidAmount) return;
@@ -160,6 +174,7 @@ const EditTransactionForm = ({
         amount: parsedAmount,
         description: description.trim() || undefined,
         registerType,
+        tagIds,
       });
       onSaved?.(updated);
       onClose();
@@ -322,6 +337,15 @@ const EditTransactionForm = ({
             placeholder="Descripción de la transacción"
             disabled={isSaving}
             rows={3}
+          />
+        </div>
+
+        <div>
+          <label className="block text-sm font-medium mb-1">Etiquetas</label>
+          <TransactionTagPicker
+            value={tagIds}
+            onChange={setTagIds}
+            disabled={isSaving}
           />
         </div>
 

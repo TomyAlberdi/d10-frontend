@@ -12,6 +12,11 @@ export interface CreateCashRegisterTransactionDTO {
   type: CashRegisterTransactionType;
   description?: string;
   registerType: CashRegisterType;
+  /**
+   * Ids of the transaction's tags. On an update, leaving it out keeps the
+   * current ones and an empty list removes them all.
+   */
+  tagIds?: string[];
 }
 
 export interface CashRegisterTransaction {
@@ -24,6 +29,15 @@ export interface CashRegisterTransaction {
   /** The sale this transaction collects or refunds, absent for manual ones. */
   invoiceId?: string;
   invoiceNumber?: string;
+  /** Ids of its tags, in the order they were added. */
+  tagIds?: string[];
+}
+
+export interface TransactionTag {
+  id: string;
+  name: string;
+  /** The sale tag, which every sale payment gets; it cannot be deleted. */
+  system: boolean;
 }
 
 export interface CashRegisterDailyTotals {
@@ -100,11 +114,19 @@ export interface CashRegisterContextType {
   /**
    * Add cash to the register (e.g. manual correction, opening cash, etc.).
    */
-  addCash: (amount: number, description?: string) => Promise<void>;
+  addCash: (
+    amount: number,
+    description?: string,
+    tagIds?: string[],
+  ) => Promise<void>;
   /**
    * Remove cash from the register (e.g. withdrawals, expenses, etc.).
    */
-  removeCash: (amount: number, description?: string) => Promise<void>;
+  removeCash: (
+    amount: number,
+    description?: string,
+    tagIds?: string[],
+  ) => Promise<void>;
   /**
    * Fetch transactions, optionally filtered by date (ISO date string YYYY-MM-DD).
    */
@@ -154,14 +176,16 @@ export interface CashRegisterContextType {
   /**
    * Fetch paginated transactions without date filtering.
    * Appends to existing transactions list.
-   * `type` and `direction` default to the active filter state
-   * (`paginatedRegisterTypeFilter` / `paginatedDirectionFilter`) when omitted;
-   * pass `null` explicitly to clear a filter for that call.
+   * `type`, `direction` and `tagIds` default to the active filter state
+   * (`paginatedRegisterTypeFilter` / `paginatedDirectionFilter` /
+   * `paginatedTagFilter`) when omitted; pass `null` explicitly to clear a
+   * filter for that call. A response overtaken by a newer call is dropped.
    */
   fetchTransactionsPaginated: (
     page?: number,
     type?: CashRegisterType | null,
     direction?: CashRegisterTransactionType | null,
+    tagIds?: string[] | null,
   ) => Promise<void>;
   /**
    * Reset paginated transactions state.
@@ -185,4 +209,38 @@ export interface CashRegisterContextType {
   setPaginatedDirectionFilter: (
     direction: CashRegisterTransactionType | null,
   ) => void;
+  /**
+   * Active tag filter (tag ids) for the paginated list: a transaction is
+   * listed if it has any of them. Empty means no tag filter.
+   */
+  paginatedTagFilter: string[];
+  /**
+   * Set the tag filter for the paginated list.
+   */
+  setPaginatedTagFilter: (tagIds: string[]) => void;
+  /**
+   * Every transaction tag, sorted by name.
+   */
+  tags: TransactionTag[];
+  /**
+   * Whether the tags are being loaded.
+   */
+  isLoadingTags: boolean;
+  /**
+   * Fetch the tags from the backend.
+   */
+  fetchTags: () => Promise<void>;
+  /**
+   * Create a tag. Rejects on failure, after reporting it.
+   */
+  createTag: (name: string) => Promise<TransactionTag>;
+  /**
+   * Rename a tag. Rejects on failure, after reporting it.
+   */
+  updateTag: (id: string, name: string) => Promise<TransactionTag>;
+  /**
+   * Delete a tag, taking it off every transaction that has it. Rejects on
+   * failure, after reporting it.
+   */
+  deleteTag: (id: string) => Promise<void>;
 }

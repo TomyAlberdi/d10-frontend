@@ -26,11 +26,13 @@ import {
   List,
   Pencil,
   RefreshCcw,
+  Tags,
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import EditTransactionDialog from "./EditTransactionDialog";
 import TransactionDescription from "@/components/invoice/TransactionDescription";
+import TransactionTagList from "./TransactionTagList";
 
 const TRANSACTION_TYPE_LABELS: Record<string, string> = {
   IN: "Ingreso",
@@ -138,6 +140,13 @@ const CashRegisterOverview = () => {
               <List />
               Ver transacciones
             </Button>
+            <Button
+              variant="outline"
+              onClick={() => navigate("/cash-register/tags")}
+            >
+              <Tags />
+              Etiquetas
+            </Button>
           </div>
         </Card>
       </aside>
@@ -244,7 +253,12 @@ const CashRegisterOverview = () => {
                       $ {formatPrice(transaction.amount)}
                     </TableCell>
                     <TableCell>
-                      <TransactionDescription transaction={transaction} />
+                      <div className="flex flex-col items-start gap-1">
+                        <span>
+                          <TransactionDescription transaction={transaction} />
+                        </span>
+                        <TransactionTagList tagIds={transaction.tagIds} />
+                      </div>
                     </TableCell>
                     <TableCell className="text-right">
                       <Button
