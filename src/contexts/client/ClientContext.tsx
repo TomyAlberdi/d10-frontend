@@ -7,6 +7,7 @@ export interface ClientContextType {
   updateClient: (id: string, dto: CreateClientDTO) => Promise<void>;
   deleteClientById: (id: string) => Promise<void>;
   searchClients: (q: string) => Promise<Client[]>;
+  getTopClients: () => Promise<Client[]>;
   addClientBalance: (
     id: string,
     amount: number,

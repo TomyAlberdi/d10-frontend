@@ -82,6 +82,16 @@ const ClientContextComponent: React.FC<ClientContextComponentProps> = ({
     return (await response.json()) as Client[];
   };
 
+  /** The 15 clients with the most invoices, most first. */
+  const getTopClients = async (): Promise<Client[]> => {
+    const response = await fetch(`${API_URL}/top`);
+    if (!response.ok) {
+      toast.error(`Error: ${response.status}`);
+      throw new Error(`HTTP Error: ${response.status}`);
+    }
+    return (await response.json()) as Client[];
+  };
+
   const adjustClientBalance = async (
     id: string,
     dto: AdjustClientBalanceDTO,
@@ -121,6 +131,7 @@ const ClientContextComponent: React.FC<ClientContextComponentProps> = ({
     updateClient,
     deleteClientById,
     searchClients,
+    getTopClients,
     addClientBalance,
     removeClientBalance,
   };
