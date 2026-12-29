@@ -48,7 +48,7 @@ const sortByBalance = (clients: Client[], filter: BalanceFilter): Client[] => {
 
 const ClientsList = () => {
   const navigate = useNavigate();
-  const { searchClients } = useClientContext();
+  const { searchClients, getTopClients } = useClientContext();
   const [clients, setClients] = useState<Client[]>([]);
   const [searchInput, setSearchInput] = useSessionState(
     `${STORAGE_PREFIX}:query`,
@@ -72,34 +72,28 @@ const ClientsList = () => {
   const trimmedQuery = searchQuery.trim();
   const hasQuery = trimmedQuery.length > 0;
   // A balance filter lists every matching client, even without a query.
+  // Without either, the clients with the most invoices are listed.
   const isActive = hasQuery || balanceFilter !== "ALL";
-  const displayClients = useMemo(
-    () => (isActive ? clients : []),
-    [isActive, clients],
-  );
   const displaySelected = useMemo(
-    () =>
-      displayClients.find((c) => c.id === selectedClientId) ??
-      displayClients[0] ??
-      null,
-    [displayClients, selectedClientId],
+    () => clients.find((c) => c.id === selectedClientId) ?? clients[0] ?? null,
+    [clients, selectedClientId],
   );
 
   useEffect(() => {
-    if (!isActive) return;
     let cancelled = false;
     const timeoutId = setTimeout(() => setIsSearching(true), 0);
     // An empty query matches every client, which the balance filter narrows.
-    searchClients(trimmedQuery)
+    const request = isActive
+      ? searchClients(trimmedQuery).then((result) =>
+          sortByBalance(
+            result.filter((c) => matchesBalanceFilter(c, balanceFilter)),
+            balanceFilter,
+          ),
+        )
+      : getTopClients();
+    request
       .then((result) => {
-        if (!cancelled) {
-          setClients(
-            sortByBalance(
-              result.filter((c) => matchesBalanceFilter(c, balanceFilter)),
-              balanceFilter,
-            ),
-          );
-        }
+        if (!cancelled) setClients(result);
       })
       .finally(() => {
         if (!cancelled) setIsSearching(false);
@@ -108,7 +102,7 @@ const ClientsList = () => {
       cancelled = true;
       clearTimeout(timeoutId);
     };
-  }, [isActive, trimmedQuery, balanceFilter, searchClients]);
+  }, [isActive, trimmedQuery, balanceFilter, searchClients, getTopClients]);
 
   useEffect(() => {
     const t = setTimeout(() => setSearchQuery(searchInput), SEARCH_DEBOUNCE_MS);
@@ -116,7 +110,7 @@ const ClientsList = () => {
   }, [searchInput]);
 
   const selectedIndex = displaySelected
-    ? displayClients.findIndex((c) => c.id === displaySelected.id)
+    ? clients.findIndex((c) => c.id === displaySelected.id)
     : -1;
 
   const openDetails = useCallback(
@@ -129,33 +123,27 @@ const ClientsList = () => {
 
   const handleKeyDown = useCallback(
     (e: React.KeyboardEvent) => {
-      if (displayClients.length === 0) return;
+      if (clients.length === 0) return;
       if (e.key === "ArrowDown") {
         e.preventDefault();
         const nextIndex =
           selectedIndex < 0
             ? 0
-            : Math.min(selectedIndex + 1, displayClients.length - 1);
-        setSelectedClientId(displayClients[nextIndex].id);
+            : Math.min(selectedIndex + 1, clients.length - 1);
+        setSelectedClientId(clients[nextIndex].id);
       } else if (e.key === "ArrowUp") {
         e.preventDefault();
         const prevIndex =
           selectedIndex < 0
-            ? displayClients.length - 1
+            ? clients.length - 1
             : Math.max(selectedIndex - 1, 0);
-        setSelectedClientId(displayClients[prevIndex].id);
+        setSelectedClientId(clients[prevIndex].id);
       } else if (e.key === "Enter" && displaySelected) {
         e.preventDefault();
         openDetails(displaySelected);
       }
     },
-    [
-      displayClients,
-      selectedIndex,
-      displaySelected,
-      setSelectedClientId,
-      openDetails,
-    ],
+    [clients, selectedIndex, displaySelected, setSelectedClientId, openDetails],
   );
 
   return (
@@ -223,10 +211,11 @@ const ClientsList = () => {
                   </button>
                 ),
               )}
-              {isActive && !isSearching && (
+              {!isSearching && (
                 <span className="ml-auto text-sm text-muted-foreground">
-                  {displayClients.length}{" "}
-                  {displayClients.length === 1 ? "cliente" : "clientes"}
+                  {isActive
+                    ? `${clients.length} ${clients.length === 1 ? "cliente" : "clientes"}`
+                    : "Clientes con más facturas"}
                 </span>
               )}
             </div>
@@ -246,7 +235,7 @@ const ClientsList = () => {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {displayClients.length === 0 && !isSearching && (
+                {clients.length === 0 && !isSearching && (
                   <TableRow>
                     <TableCell
                       colSpan={6}
@@ -254,11 +243,11 @@ const ClientsList = () => {
                     >
                       {isActive
                         ? "No se encontraron clientes"
-                        : "Escriba en la búsqueda o elija un filtro de saldo para listar clientes"}
+                        : "Todavía no hay clientes con facturas"}
                     </TableCell>
                   </TableRow>
                 )}
-                {displayClients.map((client) => (
+                {clients.map((client) => (
                   <TableRow
                     key={client.id}
                     data-state={
